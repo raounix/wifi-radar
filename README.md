@@ -1,27 +1,29 @@
-# رادار وای‌فای
+# Wi-Fi Radar
 
-نشان می‌دهد دستگاه‌های متصل به وای‌فای تو **تقریباً چند متر** از لپ‌تاپت فاصله دارند.
+Shows roughly **how many metres away** each device on your Wi-Fi is from your laptop, estimated from its signal strength.
 
-## اجرا
+Standard library only: no `pip install` needed.
 
-حالت نمایشی (بدون نیاز به root، با دستگاه‌های ساختگی):
+## Run
+
+Demo mode (no root, simulated devices):
 
 ```bash
 python3 radar.py --demo
 ```
 
-حالت واقعی:
+Real scan:
 
 ```bash
 sudo python3 radar.py
 ```
 
-بعد مرورگر را باز کن: http://127.0.0.1:8780
-برای توقف `Ctrl+C` را بزن؛ کارت وای‌فای به حالت عادی برمی‌گردد و دوباره به شبکه وصل می‌شود.
+Then open http://127.0.0.1:8780 in your browser.
+Press `Ctrl+C` to stop; the Wi-Fi card returns to normal mode and reconnects to your network.
 
-## حالت هات‌اسپات (پیشنهادی)
+## Hotspot mode (recommended)
 
-اگر هات‌اسپات لپ‌تاپ روشن باشد، برنامه خودش این را تشخیص می‌دهد و فاصله‌ی هر دستگاهی که به هات‌اسپات وصل شده را نشان می‌دهد. نیازی به `sudo` یا monitor mode نیست، چون خود درایور قدرت سیگنال هر دستگاه متصل را گزارش می‌کند.
+If the laptop's hotspot is on, the program detects it and shows the distance of every device connected to the hotspot. No `sudo` or monitor mode is needed, because the driver itself reports the signal strength of each connected station.
 
 ```bash
 nmcli connection up Hotspot
@@ -31,44 +33,44 @@ nmcli connection up Hotspot
 python3 radar.py
 ```
 
-برای خاموش کردن هات‌اسپات و برگشتن به وای‌فای خانه:
+To turn the hotspot off and go back to your home Wi-Fi:
 
 ```bash
-nmcli connection up "<اسم-وای‌فای-خانه>"
+nmcli connection up "<your-wifi-connection>"
 ```
 
-## چطور کار می‌کند (حالت عادی، بدون هات‌اسپات)
+## How it works (normal mode, no hotspot)
 
-1. کارت وای‌فای (`wlo1`) روی کانال روتر به **monitor mode** می‌رود و قدرت سیگنال (RSSI) هر بسته‌ای را که دستگاه‌های متصل به شبکه‌ات می‌فرستند می‌خواند.
-2. از راه اتصال دیگرت (کابل شبکه) هر ۲ ثانیه به دستگاه‌ها ping می‌زند تا گوشی‌های در حالت خواب هم بسته بفرستند، و از جدول ARP آدرس IP و نامشان را پیدا می‌کند.
-3. فاصله از این فرمول به دست می‌آید: `فاصله = 10 ^ ((RSSI در ۱ متری − RSSI) / (10 × n))`
+1. The Wi-Fi card (`wlo1`) is put into **monitor mode** on the router's channel, and the signal strength (RSSI) of every frame sent by devices on your network is read from its radiotap header.
+2. Over your other connection (Ethernet), the local subnet is pinged every 2 seconds so sleeping phones keep transmitting, and the ARP table maps MAC to IP and hostname.
+3. Distance comes from the log-distance path-loss model: `d = 10 ^ ((RSSI_at_1m - RSSI) / (10 * n))`
 
-## نکته‌ها
+## Notes
 
-- **تا وقتی برنامه اجراست، وای‌فای لپ‌تاپ قطع است.** اینترنت از طریق کابل شبکه وصل می‌ماند.
-- **دقت حدودی است.** دیوار، بدن آدم و جهت گوشی می‌تواند تخمین را ۲ برابر کم یا زیاد کند. برای دقت بهتر، یک دستگاه را در فاصله‌ی مشخص بگذار و در پنل جزئیات دکمه‌ی «کالیبره کن» را بزن.
-- **جهت روی رادار واقعی نیست.** با یک آنتن فقط فاصله را می‌شود فهمید، نه جهت را.
-- فقط دستگاه‌هایی دیده می‌شوند که روی **همان باند و کانالِ** لپ‌تاپ تو هستند. دستگاه‌های ۲٫۴ گیگ یا سیمی در بخش «بدون سیگنال» نشان داده می‌شوند.
-- اگر روتر چند BSSID روی همین کانال دارد: `--extra-bssid aa:bb:cc:dd:ee:ff`
+- **The laptop's Wi-Fi is disconnected while the program runs.** Internet stays up over Ethernet.
+- **Accuracy is approximate.** Walls, bodies and phone orientation can shift the estimate by a factor of 2. For better results, place a device at a known distance and enter it in the calibration box of the details panel.
+- **The direction on the radar is not real.** A single antenna can tell distance, not direction.
+- Only devices on the **same band and channel** as the laptop are seen. Devices on 2.4 GHz or on cable appear in the "no signal" section.
+- If the router has several BSSIDs on the same channel: `--extra-bssid aa:bb:cc:dd:ee:ff`
 
-## اگر برنامه کرش کرد و وای‌فای برنگشت
+## If the program crashed and Wi-Fi did not come back
 
 ```bash
 sudo ip link set wlo1 down && sudo iw dev wlo1 set type managed && sudo ip link set wlo1 up && sudo nmcli device set wlo1 managed yes
 ```
 
-> `wlo1` را با اسم کارت وای‌فای خودت عوض کن (`ip link` نشانش می‌دهد).
+> Replace `wlo1` with your Wi-Fi interface name (`ip link` shows it).
 
-## تست
+## Tests
 
 ```bash
 python3 tests/test_parse.py
 ```
 
-## استفاده‌ی مسئولانه
+## Responsible use
 
-این ابزار را فقط روی شبکه‌ای اجرا کن که مال خودت است یا اجازه‌ی بررسی‌اش را داری.
+Only run this on a network you own or are allowed to inspect.
 
-## مجوز
+## License
 
 [MIT](LICENSE)

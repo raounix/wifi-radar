@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رادار وای‌فای</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060b0a;
+    --panel: #0b1513;
+    --panel-2: #0f1d1a;
+    --line: rgba(110, 255, 190, 0.14);
+    --line-strong: rgba(110, 255, 190, 0.32);
+    --text: #dff7ee;
+    --muted: #7f9c92;
+    --faint: #4d625b;
+    --accent: #45f0a6;
+    --near: #ff6f5e;
+    --mid: #ffc54d;
+    --far: #45f0a6;
+    --ap: #6cc8ff;
+    --stale: #5d6f69;
+    --font: "Vazirmatn", Tahoma, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .ltr { direction: ltr; unicode-bidi: isolate; font-family: var(--mono); font-size: 12px; }
+
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+    padding: 14px 20px; border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  .brand-dot.off { background: var(--near); box-shadow: 0 0 12px var(--near); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+  .chip {
+    border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+    padding: 3px 12px; color: var(--muted); font-size: 12.5px; white-space: nowrap;
+  }
+  .chip b { color: var(--text); font-weight: 500; }
+  .chip.demo { border-color: var(--mid); color: var(--mid); }
+
+  .banner {
+    margin: 12px 20px 0; padding: 8px 14px; border-radius: 10px;
+    background: rgba(255, 197, 77, 0.08); border: 1px solid rgba(255, 197, 77, 0.3); color: var(--mid);
+  }
+  .banner:empty { display: none; }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px;
+    padding: 20px; max-width: 1500px; margin: 0 auto;
+  }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+
+  .radar-wrap {
+    position: relative; background: radial-gradient(circle at center, #0b1915 0%, var(--bg) 75%);
+    border: 1px solid var(--line); border-radius: 18px; padding: 12px;
+    display: flex; flex-direction: column; align-items: center; min-width: 0;
+  }
+  canvas#radar { width: 100%; max-width: min(820px, calc(100vh - 170px)); aspect-ratio: 1; display: block; cursor: crosshair; }
+  .radar-tools {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center;
+    width: 100%; padding-top: 8px; color: var(--muted); font-size: 12.5px;
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg button {
+    background: transparent; color: var(--muted); border: 0; padding: 4px 11px; font: inherit; cursor: pointer;
+  }
+  .seg button.on { background: rgba(69, 240, 166, 0.14); color: var(--accent); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend span::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-inline-end: 6px; background: var(--c); vertical-align: 1px;
+  }
+
+  aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  .card h2 {
+    margin: 0; padding: 12px 16px; font-size: 14px; font-weight: 500; color: var(--muted);
+    border-bottom: 1px solid var(--line); display: flex; justify-content: space-between;
+  }
+  .list { max-height: calc(100vh - 380px); min-height: 160px; overflow-y: auto; }
+  @media (max-width: 980px) { .list { max-height: none; } }
+  .row {
+    display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid rgba(110, 255, 190, 0.06); cursor: pointer;
+  }
+  .row:hover { background: var(--panel-2); }
+  .row.sel { background: rgba(69, 240, 166, 0.08); box-shadow: inset -3px 0 0 var(--accent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .row .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .dist { text-align: left; }
+  .row .dist .m { font-size: 18px; font-weight: 700; color: var(--c); }
+  .row .dist .r { color: var(--muted); font-size: 11.5px; display: block; }
+  .row.dim { opacity: 0.55; }
+  .section-title { padding: 10px 16px 4px; color: var(--faint); font-size: 12px; }
+  .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+
+  .detail { padding: 14px 16px; display: none; gap: 10px; flex-direction: column; }
+  .detail.show { display: flex; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  input[type=text], input[type=number] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px;
+    padding: 6px 10px; font: inherit; width: 100%;
+  }
+  .btn {
+    background: rgba(69, 240, 166, 0.12); color: var(--accent); border: 1px solid rgba(69, 240, 166, 0.4);
+    border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { background: rgba(69, 240, 166, 0.2); }
+  .btn.ghost { background: transparent; color: var(--muted); border-color: var(--line-strong); }
+  .inline { display: flex; gap: 8px; align-items: center; }
+
+  .settings { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .slider label { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+  .slider label b { color: var(--text); font-weight: 500; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .hint { color: var(--faint); font-size: 12px; margin: 0; }
+  .note { color: var(--muted); font-size: 12.5px; padding: 12px 16px; margin: 0; }
+  .note b { color: var(--text); font-weight: 500; }
+  summary { cursor: pointer; padding: 12px 16px; color: var(--muted); list-style: none; display: flex; justify-content: space-between; }
+  summary::after { content: "▾"; }
+  details[open] summary::after { content: "▴"; }
+  details[open] summary { border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="brand-dot" id="liveDot"></span>رادار وای‌فای</div>
+  <div class="chips" id="chips"></div>
+</header>
+<div class="banner" id="banner"></div>
+
+<main>
+  <section class="radar-wrap">
+    <canvas id="radar" aria-label="رادار دستگاه‌ها"></canvas>
+    <div class="radar-tools">
+      <span>بُرد:</span>
+      <div class="seg" id="rangeSeg"></div>
+      <div class="legend">
+        <span style="--c: var(--near)">زیر ۲ متر</span>
+        <span style="--c: var(--mid)">۲ تا ۶ متر</span>
+        <span style="--c: var(--far)">دورتر</span>
+        <span style="--c: var(--ap)">روتر</span>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2><span>دستگاه‌های متصل</span><span id="count"></span></h2>
+      <div class="list" id="list"><div class="empty">در حال گوش دادن…</div></div>
+    </div>
+
+    <div class="card">
+      <div class="detail" id="detail"></div>
+    </div>
+
+    <details class="card" id="calib">
+      <summary>کالیبراسیون فاصله</summary>
+      <div class="settings">
+        <div class="slider">
+          <label>قدرت سیگنال در ۱ متری <b class="ltr" id="refVal"></b></label>
+          <input type="range" id="ref" min="-70" max="-20" step="1">
+        </div>
+        <div class="slider">
+          <label>ضریب محیط (n) <b class="ltr" id="nVal"></b></label>
+          <input type="range" id="n" min="1.6" max="4.5" step="0.1">
+          <p class="hint">۲ = فضای باز · ۲٫۷ تا ۳ = خانه معمولی · ۳٫۵+ = دیوار زیاد</p>
+        </div>
+        <p class="hint">بهترین راه: یک دستگاه را انتخاب کن، آن را در فاصله‌ی مشخصی از لپ‌تاپ بگذار و در کادر «کالیبره کن» فاصله را وارد کن.</p>
+        <button class="btn ghost" id="resetCal">بازگشت به پیش‌فرض</button>
+      </div>
+    </details>
+
+    <p class="note card">
+      <b>دقت را بدان:</b> فاصله از روی قدرت سیگنال حدس زده می‌شود؛ دیوار، بدن آدم و جهت گوشی می‌تواند آن را ۲ برابر کم یا زیاد کند.
+      <b>جهت روی رادار واقعی نیست</b> — یک آنتن فقط «چقدر دور» را می‌فهمد، نه «کدام طرف». هر دستگاه یک جای ثابت روی دایره می‌گیرد تا راحت دنبالش کنی.
+    </p>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // ---------------------------------------------------------------- utils
+  const FA = "۰۱۲۳۴۵۶۷۸۹";
+  const fa = (s) => String(s).replace(/\d/g, (d) => FA[d]).replace(/\./g, "٫");
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("wifiradar." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("wifiradar." + k, JSON.stringify(v)); } catch {} },
+  };
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Calibration is kept per band: 2.4 GHz loses ~6 dB less than 5 GHz over the same distance.
+  const BAND_DEFAULTS = { "5": { ref: -45, n: 2.7 }, "24": { ref: -40, n: 2.7 } };
+  let band = "5";
+  let DEFAULTS = BAND_DEFAULTS[band];
+  const cal = Object.assign({}, DEFAULTS, store.get("cal.5", store.get("cal", {})));
+  function setBand(b) {
+    if (b === band) return;
+    band = b; DEFAULTS = BAND_DEFAULTS[b];
+    for (const k of Object.keys(cal)) delete cal[k];
+    Object.assign(cal, DEFAULTS, store.get("cal." + b, {}));
+    syncSliders();
+    for (const v of devs.values()) { v.dSmooth = null; v.dShown = null; }
+  }
+  const nicknames = store.get("nick", {});
+  let rangeMode = store.get("range", "auto");
+
+  const COLORS = { near: css("--near"), mid: css("--mid"), far: css("--far"), ap: css("--ap"), stale: css("--stale"), accent: css("--accent") };
+
+  function distance(rssi) {
+    if (rssi == null) return null;
+    return Math.pow(10, (cal.ref - rssi) / (10 * cal.n));
+  }
+  function colorFor(dev) {
+    if (dev.isAp) return COLORS.ap;
+    if (dev.stale || dev.d == null) return COLORS.stale;
+    if (dev.d < 2) return COLORS.near;
+    if (dev.d < 6) return COLORS.mid;
+    return COLORS.far;
+  }
+  // Each device gets a permanent slot; slots follow the golden angle so
+  // neighbours on the radar are always far apart in direction.
+  const slots = store.get("slots", {});
+  function hashAngle(mac) {
+    if (slots[mac] == null) {
+      slots[mac] = Object.keys(slots).length;
+      store.set("slots", slots);
+    }
+    return (-Math.PI / 2 + slots[mac] * 2.39996323) % (Math.PI * 2);
+  }
+  function shortVendor(v) {
+    if (!v) return null;
+    if (/hewlett/i.test(v)) return "HP";
+    const words = v.replace(/,/g, " ").split(/\s+/)
+      .filter((w) => w && !/^(zhejiang|shenzhen|guangdong|beijing|technology|technologies|technologyco\.?|co\.?|ltd\.?|inc\.?|corporate|corporation|corp\.?|systems|networks|electronics|international|limited)$/i.test(w));
+    return words[0] || v.split(/\s+/)[0];
+  }
+  function tail(dev) {
+    return dev.ip ? fa(dev.ip.split(".").pop()) : dev.mac.slice(-5);
+  }
+  function label(dev) {
+    if (nicknames[dev.mac]) return nicknames[dev.mac];
+    if (dev.isAp) return "روتر";
+    if (dev.hostname && dev.hostname !== "_gateway") return dev.hostname;
+    if (dev.vendor) return shortVendor(dev.vendor) + " " + tail(dev);
+    if (dev.random_mac) return "گوشی " + tail(dev);
+    return dev.mac.slice(-8);
+  }
+  function fmtDist(d) {
+    if (d == null) return "—";
+    if (d < 10) return fa(d.toFixed(1)) + " م";
+    return fa(Math.round(d)) + " م";
+  }
+  function ago(sec) {
+    if (sec == null) return "";
+    if (sec < 2) return "همین الان";
+    if (sec < 60) return fa(Math.round(sec)) + " ثانیه پیش";
+    return fa(Math.round(sec / 60)) + " دقیقه پیش";
+  }
+  function bars(rssi) {
+    if (rssi == null) return "";
+    const lvl = rssi > -50 ? 4 : rssi > -62 ? 3 : rssi > -72 ? 2 : 1;
+    return "▂▄▆█".slice(0, lvl).padEnd(4, "·");
+  }
+
+  // ---------------------------------------------------------------- state
+  const devs = new Map();   // mac -> view model
+  let meta = {}, selected = store.get("sel", null), connected = false;
+  let lastFrames = null, lastFramesAt = 0, fps = 0;
+
+  async function poll() {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      const s = await res.json();
+      connected = true;
+      meta = s.meta || {};
+      setBand(meta.freq && meta.freq < 3000 ? "24" : "5");
+      if (lastFrames != null) {
+        const dt = (s.now - lastFramesAt);
+        if (dt > 0) fps = 0.6 * fps + 0.4 * ((s.frames - lastFrames) / dt);
+      }
+      lastFrames = s.frames; lastFramesAt = s.now;
+      // A router's LAN MAC usually differs from its Wi-Fi BSSID only in the last byte:
+      // fold that wired twin into the access-point entry.
+      const aps = s.devices.filter((d) => d.is_ap);
+      s.devices = s.devices.filter((d) => {
+        if (d.is_ap || d.rssi != null) return true;
+        const twin = aps.find((a) => a.mac.slice(0, 14) === d.mac.slice(0, 14));
+        if (!twin) return true;
+        twin.ip = twin.ip || d.ip;
+        twin.hostname = twin.hostname || d.hostname;
+        return false;
+      });
+      const seen = new Set();
+      for (const d of s.devices) {
+        seen.add(d.mac);
+        let v = devs.get(d.mac);
+        if (!v) {
+          v = { mac: d.mac, angle: hashAngle(d.mac), dShown: null, dSmooth: null, flash: 0 };
+          devs.set(d.mac, v);
+        }
+        Object.assign(v, d);
+        v.isAp = d.is_ap;
+        v.hasRf = d.rssi != null;
+        const target = distance(d.rssi);
+        v.d = target == null ? null : (v.dSmooth == null ? target : v.dSmooth * 0.55 + target * 0.45);
+        v.dSmooth = v.d;
+        if (v.dShown == null) v.dShown = v.d;
+      }
+      for (const k of [...devs.keys()]) if (!seen.has(k)) devs.delete(k);
+    } catch (e) {
+      connected = false;
+    }
+    renderChrome();
+    renderList();
+    renderDetail();
+  }
+
+  // ---------------------------------------------------------------- chrome
+  function renderChrome() {
+    $("liveDot").classList.toggle("off", !connected);
+    const chips = [];
+    if (!connected) chips.push(`<span class="chip" style="color:var(--near);border-color:var(--near)">اتصال به برنامه قطع است</span>`);
+    const hotspot = meta.mode === "hotspot";
+    if (meta.mode === "demo" || meta.demo) chips.push(`<span class="chip demo">حالت نمایشی</span>`);
+    if (meta.ssid) chips.push(`<span class="chip">${hotspot ? "هات‌اسپات" : "شبکه"} <b>${esc(meta.ssid)}</b></span>`);
+    if (meta.channel) chips.push(`<span class="chip">کانال <b>${fa(meta.channel)}</b> · ${meta.freq < 3000 ? "۲٫۴" : "۵"} گیگاهرتز</span>`);
+    if (!hotspot) chips.push(`<span class="chip">فریم/ثانیه <b>${fa(Math.max(0, Math.round(fps)))}</b></span>`);
+    $("chips").innerHTML = chips.join("");
+    const warn = (meta.warnings || []).map(esc).join(" · ");
+    const quiet = connected && meta.mode === "live" && lastFrames === 0 && (Date.now() / 1000 - (window.__t0 ||= Date.now() / 1000)) > 8
+      ? "هنوز هیچ فریمی از شبکه‌ات دریافت نشده. مطمئن شو روتر روی همین کانال است و دستگاه‌ها فعال‌اند." : "";
+    $("banner").textContent = [warn, quiet].filter(Boolean).join(" · ");
+  }
+
+  function sortedDevices() {
+    const all = [...devs.values()];
+    const rf = all.filter((d) => d.hasRf).sort((a, b) => (a.isAp - b.isAp) || (a.d - b.d));
+    const lan = all.filter((d) => !d.hasRf).sort((a, b) => (a.ip || "").localeCompare(b.ip || "", undefined, { numeric: true }));
+    return { rf, lan };
+  }
+
+  function rowHtml(d) {
+    const c = colorFor(d);
+    const sub = [d.ip, d.vendor && label(d) !== d.vendor.split(/[ ,]/)[0] ? d.vendor : null].filter(Boolean).join(" · ") || d.mac;
+    const right = d.hasRf
+      ? `<span class="m">${fmtDist(d.d)}</span><span class="r ltr">${d.rssi} dBm ${bars(d.rssi)}</span>`
+      : `<span class="r">بدون سیگنال</span>`;
+    return `<div class="row ${d.mac === selected ? "sel" : ""} ${d.stale || !d.hasRf ? "dim" : ""}" data-mac="${d.mac}" style="--c:${c}">
+      <span class="dot"></span>
+      <div style="min-width:0"><div class="name">${esc(label(d))}</div><div class="sub"><span class="ltr">${esc(sub)}</span></div></div>
+      <div class="dist">${right}</div></div>`;
+  }
+
+  function renderList() {
+    const { rf, lan } = sortedDevices();
+    $("count").textContent = fa(rf.filter((d) => !d.isAp).length) + " روی رادار";
+    let html = rf.map(rowHtml).join("");
+    if (lan.length) {
+      html += `<div class="section-title">${meta.mode === "hotspot"
+        ? "قبلاً وصل بوده‌اند، الان سیگنالی نیست"
+        : "در شبکه، ولی سیگنالشان شنیده نمی‌شود (سیمی، باند دیگر یا خواب)"}</div>`;
+      html += lan.map(rowHtml).join("");
+    }
+    $("list").innerHTML = html || `<div class="empty">${!connected ? "برنامه در دسترس نیست."
+      : meta.mode === "hotspot" ? "هنوز کسی به هات‌اسپات وصل نیست." : "در حال گوش دادن… چند ثانیه صبر کن."}</div>`;
+  }
+
+  $("list").addEventListener("click", (e) => {
+    const row = e.target.closest(".row");
+    if (row) select(row.dataset.mac);
+  });
+
+  function select(mac) {
+    selected = selected === mac ? null : mac;
+    store.set("sel", selected);
+    renderList(); renderDetail(true);
+  }
+
+  function renderDetail(force) {
+    const box = $("detail");
+    const d = selected && devs.get(selected);
+    if (!d) { box.classList.remove("show"); box.innerHTML = ""; box.dataset.mac = ""; return; }
+    // Don't rebuild while the user is typing in the box.
+    if (!force && box.dataset.mac === d.mac && box.contains(document.activeElement)) {
+      const live = box.querySelector("[data-live]");
+      if (live) live.innerHTML = liveFields(d);
+      return;
+    }
+    box.dataset.mac = d.mac;
+    box.classList.add("show");
+    box.innerHTML = `
+      <div class="inline"><input type="text" id="nick" placeholder="یک اسم بگذار…" value="${esc(nicknames[d.mac] || "")}"><button class="btn" id="saveNick">ذخیره</button></div>
+      <dl class="kv" data-live>${liveFields(d)}</dl>
+      ${d.hasRf ? `<div class="inline"><span style="color:var(--muted);white-space:nowrap">الان در فاصله‌ی</span>
+        <input type="number" id="calDist" min="0.2" max="30" step="0.1" value="1" style="width:80px">
+        <span style="color:var(--muted)">متری است</span><button class="btn" id="doCal">کالیبره کن</button></div>` : ""}`;
+    $("saveNick").onclick = () => {
+      const v = $("nick").value.trim();
+      if (v) nicknames[d.mac] = v; else delete nicknames[d.mac];
+      store.set("nick", nicknames); renderList(); renderDetail(true);
+    };
+    $("nick").onkeydown = (e) => { if (e.key === "Enter") $("saveNick").click(); };
+    if ($("doCal")) $("doCal").onclick = () => {
+      const cur = devs.get(d.mac);
+      const m = parseFloat($("calDist").value);
+      if (!cur || cur.rssi == null || !(m > 0)) return;
+      cal.ref = Math.round(cur.rssi + 10 * cal.n * Math.log10(m));
+      cal.ref = Math.max(-70, Math.min(-20, cal.ref));
+      saveCal(); syncSliders();
+      for (const v of devs.values()) { v.dSmooth = null; }
+      poll();
+    };
+  }
+  function liveFields(d) {
+    return `
+      <dt>فاصله تقریبی</dt><dd>${d.hasRf ? fmtDist(d.d) : "—"}${d.rssi_spread != null ? ` <span style="color:var(--muted)">(نوسان ${fa(d.rssi_spread)} dB)</span>` : ""}</dd>
+      <dt>سیگنال</dt><dd class="ltr">${d.rssi != null ? d.rssi + " dBm · " + d.samples + " samples" : "—"}</dd>
+      <dt>آخرین سیگنال</dt><dd>${d.rf_age != null ? ago(d.rf_age) : "—"}</dd>
+      <dt>IP</dt><dd class="ltr">${esc(d.ip || "—")}</dd>
+      <dt>MAC</dt><dd class="ltr">${esc(d.mac)}${d.random_mac ? ' <span style="color:var(--muted);font-family:var(--font)">(تصادفی)</span>' : ""}</dd>
+      <dt>نام شبکه</dt><dd class="ltr">${esc(d.hostname || "—")}</dd>
+      <dt>سازنده</dt><dd>${esc(d.vendor || "—")}</dd>`;
+  }
+
+  // ---------------------------------------------------------------- calibration UI
+  function saveCal() { store.set("cal." + band, cal); }
+  function syncSliders() {
+    $("ref").value = cal.ref; $("n").value = cal.n;
+    $("refVal").textContent = cal.ref + " dBm"; $("nVal").textContent = cal.n.toFixed(1);
+  }
+  function recalc() {
+    for (const v of devs.values()) { v.d = distance(v.rssi); v.dSmooth = v.d; }
+    renderList(); renderDetail();
+  }
+  $("ref").oninput = (e) => { cal.ref = +e.target.value; saveCal(); syncSliders(); recalc(); };
+  $("n").oninput = (e) => { cal.n = +e.target.value; saveCal(); syncSliders(); recalc(); };
+  $("resetCal").onclick = () => { Object.assign(cal, DEFAULTS); saveCal(); syncSliders(); recalc(); };
+  syncSliders();
+
+  // ---------------------------------------------------------------- range control
+  const RANGES = ["auto", 3, 5, 10, 20, 40];
+  function renderRangeSeg() {
+    $("rangeSeg").innerHTML = RANGES.map((r) =>
+      `<button class="${r === rangeMode ? "on" : ""}" data-r="${r}">${r === "auto" ? "خودکار" : fa(r) + " م"}</button>`).join("");
+  }
+  $("rangeSeg").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    rangeMode = b.dataset.r === "auto" ? "auto" : +b.dataset.r;
+    store.set("range", rangeMode); renderRangeSeg();
+  };
+  renderRangeSeg();
+
+  // ---------------------------------------------------------------- radar drawing
+  const cv = $("radar"), ctx = cv.getContext("2d");
+  let W = 0, DPR = 1, shownRange = 10;
+  const blipPos = new Map();
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect();
+    W = r.width;
+    cv.width = Math.round(r.width * DPR); cv.height = Math.round(r.width * DPR);
+  }
+  new ResizeObserver(resize).observe(cv);
+
+  function niceRange(maxD) {
+    const steps = [3, 5, 8, 10, 15, 20, 30, 40, 60, 100];
+    for (const s of steps) if (maxD * 1.15 <= s) return s;
+    return 100;
+  }
+  function ringStep(R) {
+    for (const s of [0.5, 1, 2, 2.5, 5, 10, 20, 25]) if (R / s <= 5) return s;
+    return 50;
+  }
+
+  const SWEEP_MS = 3600;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (!W) return;
+    const size = W, cx = size / 2, cy = size / 2, Rpx = size / 2 - 28;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+
+    // range (eased)
+    const live = [...devs.values()].filter((d) => d.hasRf && d.d != null);
+    const target = rangeMode === "auto" ? niceRange(Math.max(2.5, ...live.filter((d) => !d.stale).map((d) => d.d))) : rangeMode;
+    shownRange += (target - shownRange) * 0.06;
+    const R = shownRange;
+
+    // disc
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Rpx);
+    g.addColorStop(0, "rgba(69,240,166,0.07)"); g.addColorStop(1, "rgba(69,240,166,0.015)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.fill();
+
+    // rings
+    const step = ringStep(R);
+    ctx.font = `500 11px Vazirmatn, Tahoma, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let m = step; m <= R + 1e-6; m += step) {
+      const rr = (m / R) * Rpx;
+      ctx.strokeStyle = "rgba(110,255,190,0.16)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(160,220,200,0.55)";
+      ctx.fillText(fa(+m.toFixed(1)) + " م", cx + 16, cy + rr - 8);
+    }
+    ctx.strokeStyle = "rgba(110,255,190,0.32)"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.stroke();
+    // spokes
+    ctx.strokeStyle = "rgba(110,255,190,0.07)"; ctx.lineWidth = 1;
+    for (let a = 0; a < 12; a++) {
+      const t = a * Math.PI / 6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Rpx * Math.cos(t), cy + Rpx * Math.sin(t)); ctx.stroke();
+    }
+
+    // sweep
+    const sweep = ((ts % SWEEP_MS) / SWEEP_MS) * Math.PI * 2;
+    const trail = Math.PI * 0.55;
+    if (ctx.createConicGradient) {
+      const cg = ctx.createConicGradient(sweep - trail, cx, cy);
+      const f = trail / (Math.PI * 2);
+      cg.addColorStop(0, "rgba(69,240,166,0)");
+      cg.addColorStop(f * 0.985, "rgba(69,240,166,0.22)");
+      cg.addColorStop(f, "rgba(69,240,166,0)");
+      cg.addColorStop(1, "rgba(69,240,166,0)");
+      ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, Rpx, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(120,255,200,0.75)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Rpx * Math.cos(sweep), cy + Rpx * Math.sin(sweep)); ctx.stroke();
+
+    // blips
+    blipPos.clear();
+    const drawOrder = live.sort((a, b) => (a.mac === selected) - (b.mac === selected));
+    for (const d of drawOrder) {
+      d.dShown = d.dShown == null ? d.d : d.dShown + (d.d - d.dShown) * 0.08;
+      const out = d.dShown > R;
+      const rr = Math.min(d.dShown / R, 1) * Rpx;
+      const x = cx + rr * Math.cos(d.angle), y = cy + rr * Math.sin(d.angle);
+      blipPos.set(d.mac, [x, y]);
+
+      // flash when the sweep passes
+      let delta = sweep - d.angle; while (delta < 0) delta += Math.PI * 2;
+      const glow = Math.exp(-delta / 1.1);
+      const color = colorFor(d);
+      const alpha = d.stale ? 0.45 : 0.55 + 0.45 * glow;
+      const sel = d.mac === selected;
+      const r0 = d.isAp ? 6 : 5;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = color; ctx.shadowBlur = 10 + 16 * glow;
+      ctx.fillStyle = color; ctx.strokeStyle = color;
+      if (d.isAp) {
+        ctx.beginPath(); ctx.moveTo(x, y - r0 - 1); ctx.lineTo(x + r0 + 1, y); ctx.lineTo(x, y + r0 + 1); ctx.lineTo(x - r0 - 1, y); ctx.closePath();
+        out ? (ctx.lineWidth = 2, ctx.stroke()) : ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(x, y, r0, 0, Math.PI * 2);
+        out ? (ctx.lineWidth = 2, ctx.stroke()) : ctx.fill();
+      }
+      ctx.restore();
+
+      // uncertainty halo for the selected device (±1 spread)
+      if (sel) {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.globalAlpha = 0.9; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(x, y, 11 + 2 * Math.sin(ts / 220), 0, Math.PI * 2); ctx.stroke();
+        if (d.rssi_spread != null && !out) {
+          const half = d.rssi_spread / 2;
+          const dNear = Math.pow(10, (cal.ref - (d.rssi + half)) / (10 * cal.n));
+          const dFar = Math.pow(10, (cal.ref - (d.rssi - half)) / (10 * cal.n));
+          ctx.globalAlpha = 0.25; ctx.lineWidth = Math.max(2, ((Math.min(dFar, R) - Math.min(dNear, R)) / R) * Rpx);
+          ctx.beginPath(); ctx.arc(cx, cy, ((Math.min(dFar, R) + Math.min(dNear, R)) / 2 / R) * Rpx, d.angle - 0.18, d.angle + 0.18); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // label
+      ctx.save();
+      ctx.font = `${sel ? 700 : 500} ${sel ? 13 : 11.5}px Vazirmatn, Tahoma, sans-serif`;
+      ctx.globalAlpha = d.stale ? 0.5 : sel ? 1 : 0.85;
+      ctx.fillStyle = sel ? "#ffffff" : "rgba(223,247,238,0.9)";
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      let name = label(d); if (name.length > 22) name = name.slice(0, 21) + "…";
+      ctx.fillText(name, x, y + 9);
+      ctx.fillStyle = color; ctx.font = `500 11px Vazirmatn, Tahoma, sans-serif`;
+      ctx.fillText((out ? "> " : "") + fmtDist(d.dShown), x, y + 9 + (sel ? 17 : 15));
+      ctx.restore();
+    }
+
+    // me
+    ctx.save();
+    ctx.fillStyle = "#ffffff"; ctx.shadowColor = COLORS.accent; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "rgba(223,247,238,0.8)"; ctx.font = "500 11px Vazirmatn, Tahoma, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText("شما", cx, cy + 9);
+  }
+  requestAnimationFrame(frame);
+
+  cv.addEventListener("click", (e) => {
+    const r = cv.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = null, bd = 22;
+    for (const [mac, [bx, by]] of blipPos) {
+      const dd = Math.hypot(bx - x, by - y);
+      if (dd < bd) { bd = dd; best = mac; }
+    }
+    if (best) select(best);
+  });
+
+  poll();
+  setInterval(poll, 1000);
+})();
+</script>
+</body>
+</html>
